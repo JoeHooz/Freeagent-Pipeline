@@ -1,0 +1,86 @@
+--Create and populate the silver projects table 
+drop table if exists jhughes.fa_silver_projects
+
+select
+	distinct cast(PROJECT_ID as int) as PROJECT_ID
+into jhughes.fa_silver_projects
+from [raw].[freeagent]
+
+--Create and populate silver invoices table (can use distinct as the nuneric fields are already duplicated across the same invoice id)
+drop table if exists jhughes.fa_silver_invoices
+
+select distinct
+	 cast (INVOICE_ID as int)						as	INVOICE_ID
+	,convert(datetime2, INVOICE_CREATED_AT, 127 )	as	INVOICE_CREATED_AT
+	,convert(datetime2, INVOICE_DATED_ON, 127)		as	INVOICE_DATED_ON
+	,convert(datetime2, INVOICE_UPDATED_AT, 127)	as	INVOICE_UPDATED_AT
+	,convert(datetime2, INVOICE_DUE_ON, 127)		as	INVOICE_DUE_ON
+	,convert(datetime2, INVOICE_PAID_ON, 127)		as	INVOICE_PAID_ON
+	,cast(INVOICE_PAID_VALUE as float)				as	INVOICE_PAID_VALUE
+	,cast(INVOICE_TOTAL_VALUE as float)				as	INVOICE_TOTAL_VALUE
+	,INVOICE_STATUS
+into jhughes.fa_silver_invoices
+from [raw].[freeagent]
+
+--Create and populate silver users table
+drop table if exists jhughes.fa_silver_users
+
+select distinct 
+	 cast(USER_ID as int)						as USER_ID
+	,convert(datetime2, USER_CREATED_AT, 127)	as USER_CREATED_AT
+	,convert(datetime2, USER_UPDATED_AT, 127)	as USER_UPDATED_AT
+	,FIRST_NAME
+	,LAST_NAME
+	,EMAIL
+into jhughes.fa_silver_users
+from [raw].[freeagent] 
+
+--Create and populate silver tasks table
+drop table if exists jhughes.fa_silver_tasks
+
+select distinct 
+	 cast(TASK_ID as int)						as TASK_ID
+	,convert(datetime2, TASK_CREATED_AT, 127)	as TASK_CREATED_AT
+	,convert(datetime2, TASK_UPDATED_AT, 127)	as TASK_UPDATED_AT
+	,cast(IS_BILLABLE as bit)					as IS_BILLABLE
+	,cast(BILLING_RATE as float)				as BILLING_RATE
+	,CURRENCY
+	,TASK_NAME
+	,BILLING_PERIOD
+into jhughes.fa_silver_tasks
+from [raw].[freeagent] 
+
+--Create and populate silver clients table
+drop table if exists jhughes.fa_silver_clients
+
+with distinct_clients as (
+	select distinct
+		CONTACT_NAME
+	from [raw].[freeagent]
+)
+
+select
+	 row_number() over (order by contact_name) as CLIENT_ID
+	,CONTACT_NAME
+into jhughes.fa_silver_clients
+from distinct_clients
+
+--Create and populate silver timeslips (fact) table 
+drop table if exists jhughes.fa_silver_timeslips_fact
+
+select
+	 cast(TIMESLIP_ID as int)						as TIMESLIP_ID
+	,convert(datetime2, TIMESLIP_DATED_ON, 127)		as TIMESLIP_DATED_ON
+	,convert(datetime2, TIMESLIP_CREATED_AT, 127)	as TIMESLIP_CREATED_AT
+	,convert(datetime2, TIMESLIP_UPDATED_AT, 127)	as TIMESLIP_UPDATED_AT
+	,cast(HOURS as float)							as HOURS
+	,cast(USER_ID as int)							as USER_ID
+	,cast(TASK_ID as int)							as TASK_ID
+	,cast(CLIENT_ID as int)							as CLIENT_ID
+	,cast(PROJECT_ID as int)						as PROJECT_ID
+	,cast(INVOICE_ID as int)						as INVOICE_ID
+	,COMMENT
+into jhughes.fa_silver_timeslips_fact
+from [raw].[freeagent] r
+left join jhughes.fa_silver_clients c
+on r.CONTACT_NAME = c.CONTACT_NAME
