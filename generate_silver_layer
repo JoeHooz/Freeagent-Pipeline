@@ -53,9 +53,9 @@ from [raw].[freeagent]
 --Create and populate silver clients table
 drop table if exists jhughes.fa_silver_clients
 
-select
-	 hashbytes('SHA_256', contact_name) as CLIENT_ID
-	,CONTACT_NAME
+select distinct
+	 CONTACT_NAME
+	,hashbytes('SHA2_256', contact_name) as CLIENT_ID
 into jhughes.fa_silver_clients
 from [raw].[freeagent]
 
@@ -70,9 +70,9 @@ select
 	,cast(HOURS as float)							as HOURS
 	,cast(USER_ID as int)							as USER_ID
 	,cast(TASK_ID as int)							as TASK_ID
-	,cast(CLIENT_ID as int)							as CLIENT_ID
 	,cast(PROJECT_ID as int)						as PROJECT_ID
 	,cast(INVOICE_ID as int)						as INVOICE_ID
+	,CLIENT_ID
 	,COMMENT
 into jhughes.fa_silver_timeslips_fact
 from [raw].[freeagent] r
