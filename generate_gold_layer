@@ -1,0 +1,63 @@
+/*////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+CREATE AND POPULATE CLIENT BILLING GOLD
+Get the monthly invoice totals, number of projects, number of consultants and total hours per client id
+
+\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*/
+
+drop table if exists jhughes.fa_gold_client_billing
+
+select 
+	 f.CLIENT_ID						as client_id				
+	,CONTACT_NAME						as client_name
+	,datetrunc(mm, TIMESLIP_DATED_ON)	as work_month
+	,avg(INVOICE_TOTAL_VALUE)			as invoice_total_value		--average as this will be duplicated on every row with the same invoice_id
+	,count(distinct PROJECT_ID)			as no_projects				
+	,count(distinct USER_ID)			as no_consultants
+	,sum(HOURS)							as hours					--sum as granularity matches fact tabel
+into jhughes.fa_gold_client_billing
+from jhughes.fa_silver_timeslips_fact f
+left join jhughes.fa_silver_invoices i
+	on f.INVOICE_ID = i.INVOICE_ID
+left join jhughes.fa_silver_clients c
+	on f.CLIENT_ID = c.CLIENT_ID
+group by 
+	 f.client_id
+	,CONTACT_NAME
+	,datetrunc(mm, TIMESLIP_DATED_ON)
+order by 
+	 f.client_id
+	,datetrunc(mm, TIMESLIP_DATED_ON) desc
+
+
+/*////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+CREATE AND POPULATE USER BILLING GOLD
+Get the monthly invoice totals, total hours, and number of unique clients per user id 
+
+\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*/
+
+drop table if exists jhughes.fa_gold_user_billing
+
+select 
+	 f.USER_ID								as user_id	
+	,concat(FIRST_NAME, ' ', LAST_NAME)		as user_name
+	,datetrunc(mm, TIMESLIP_DATED_ON)		as work_month
+	,avg(INVOICE_TOTAL_VALUE)				as total_billed_usd				--average as this will be duplicated on every row with the same invoice_id
+	,count(distinct f.CLIENT_ID)			as no_clients			
+	,sum(HOURS)								as total_hours					--sum as granularity matches fact tabel
+into jhughes.fa_gold_user_billing
+from jhughes.fa_silver_timeslips_fact f
+left join jhughes.fa_silver_invoices i
+	on f.INVOICE_ID = i.INVOICE_ID
+left join jhughes.fa_silver_clients c
+	on f.CLIENT_ID = c.CLIENT_ID
+left join jhughes.fa_silver_users u
+	on f.USER_ID = u.USER_ID
+group by 
+	 f.USER_ID
+	,concat(FIRST_NAME, ' ', LAST_NAME)
+	,datetrunc(mm, TIMESLIP_DATED_ON)
+order by 
+	 f.user_id
+	,work_month desc
