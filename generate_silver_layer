@@ -53,17 +53,11 @@ from [raw].[freeagent]
 --Create and populate silver clients table
 drop table if exists jhughes.fa_silver_clients
 
-with distinct_clients as (
-	select distinct
-		CONTACT_NAME
-	from [raw].[freeagent]
-)
-
 select
-	 row_number() over (order by contact_name) as CLIENT_ID
+	 hashbytes('SHA_256', contact_name) as CLIENT_ID
 	,CONTACT_NAME
 into jhughes.fa_silver_clients
-from distinct_clients
+from [raw].[freeagent]
 
 --Create and populate silver timeslips (fact) table 
 drop table if exists jhughes.fa_silver_timeslips_fact
